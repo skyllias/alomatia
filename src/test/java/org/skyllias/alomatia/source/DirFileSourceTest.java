@@ -142,6 +142,92 @@ public class DirFileSourceTest
     verify(imageDisplay, never()).setOriginalImage(any());
   }
 
+  @Test
+  public void shouldNotSetImageWhenAllImagesAreWrong() throws Exception
+  {
+    createImageFiles(3);
+    spoilImageFiles(0, 1, 2);
+
+    dirFileSource.setActive(true);
+    dirFileSource.setFileSource(tmpFolder.getRoot());
+    dirFileSource.nextImageFile();
+    dirFileSource.previousImageFile();
+
+    verify(imageDisplay, never()).setOriginalImage(any());
+  }
+
+  @Test
+  public void shouldSetSecondImageWhenFirstIsWrong() throws Exception
+  {
+    createImageFiles(3);
+    spoilImageFiles(0);
+
+    dirFileSource.setActive(true);
+    dirFileSource.setFileSource(tmpFolder.getRoot());
+
+    verify(imageDisplay).setOriginalImage(argThat(sameImage(buildInputImage(1))));
+    verify(imageDisplay, never()).setOriginalImage(argThat(sameImage(buildInputImage(2))));
+  }
+
+  @Test
+  public void shouldSkipWrongImagesWhenNext() throws Exception
+  {
+    createImageFiles(5);
+    spoilImageFiles(1, 3, 4);
+
+    dirFileSource.setActive(true);
+    dirFileSource.setFileSource(tmpFolder.getRoot());
+    dirFileSource.nextImageFile();
+    dirFileSource.nextImageFile();
+
+    verify(imageDisplay, times(2)).setOriginalImage(argThat(sameImage(buildInputImage(0))));
+    verify(imageDisplay).setOriginalImage(argThat(sameImage(buildInputImage(2))));
+  }
+
+  @Test
+  public void shouldSkipWrongImagesWhenPrevious() throws Exception
+  {
+    createImageFiles(5);
+    spoilImageFiles(1, 3, 4);
+
+    dirFileSource.setActive(true);
+    dirFileSource.setFileSource(tmpFolder.getRoot());
+    dirFileSource.previousImageFile();
+    dirFileSource.previousImageFile();
+
+    verify(imageDisplay, times(2)).setOriginalImage(argThat(sameImage(buildInputImage(0))));
+    verify(imageDisplay).setOriginalImage(argThat(sameImage(buildInputImage(2))));
+  }
+
+  @Test
+  public void shouldSkipDisappearedImageWhenNext() throws Exception
+  {
+    createImageFiles(3);
+
+    dirFileSource.setActive(true);
+    dirFileSource.setFileSource(tmpFolder.getRoot());
+    FileUtils.forceDelete(getImageFile(1));
+    dirFileSource.nextImageFile();
+
+    verify(imageDisplay).setOriginalImage(argThat(sameImage(buildInputImage(0))));
+    verify(imageDisplay).setOriginalImage(argThat(sameImage(buildInputImage(2))));
+  }
+
+  @Test
+  public void shouldSkipDisappearedImageWhenReactivated() throws Exception
+  {
+    createImageFiles(3);
+
+    dirFileSource.setActive(true);
+    dirFileSource.setFileSource(tmpFolder.getRoot());
+    dirFileSource.setActive(false);
+    FileUtils.forceDelete(getImageFile(0));
+    dirFileSource.setActive(true);
+
+    verify(imageDisplay).setOriginalImage(argThat(sameImage(buildInputImage(0))));
+    verify(imageDisplay).setOriginalImage(argThat(sameImage(buildInputImage(1))));
+  }
+
 
   private void createImageFiles(int amount) throws IOException
   {
@@ -158,6 +244,19 @@ public class DirFileSourceTest
       ImageIO.write(buildInputImage(i), "PNG", imageFile);
     }
 
+  }
+
+  private void spoilImageFiles(int... indices) throws IOException
+  {
+    for (int index : indices)
+    {
+      FileUtils.writeStringToFile(getImageFile(index), "Not an image", StandardCharsets.UTF_8);
+    }
+  }
+
+  private File getImageFile(int index)
+  {
+    return new File(tmpFolder.getRoot(), index + ".png");
   }
 
   private BufferedImage buildInputImage(int index)
