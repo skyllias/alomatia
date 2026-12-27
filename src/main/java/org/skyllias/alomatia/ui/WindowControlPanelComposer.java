@@ -17,6 +17,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
@@ -26,6 +27,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.plaf.basic.BasicComboBoxRenderer;
+import javax.swing.text.DefaultFormatter;
 
 import org.skyllias.alomatia.display.Repeater;
 import org.skyllias.alomatia.i18n.LabelLocalizer;
@@ -325,8 +327,29 @@ public class WindowControlPanelComposer implements DisplayFrameCloseListener
                                                                 MAX_LINES, STEP_LINES));
     linesSpinner.setName(LINES_SPINNER_NAME);
     linesSpinner.setMaximumSize(linesSpinner.getPreferredSize());               // prevent it from stretching
+    commitTypedValuesImmediately(linesSpinner);
+    linesSpinner.addChangeListener(new ChangeListener()
+    {
+      @Override
+      public void stateChanged(ChangeEvent e)
+      {
+        windowControlPreferences.setAmountOfLinesToArrangeIn((int) linesSpinner.getValue());
+      }
+    });
 
     return linesSpinner;
+  }
+
+//------------------------------------------------------------------------------
+
+  /* Makes spinner take typed values immediately. By default, it waits until
+   * enter is pressed or the text field permanently loses the focus, which does
+   * not happen when the user goes to the menu bar of another window. */
+
+  private void commitTypedValuesImmediately(JSpinner spinner)
+  {
+    JFormattedTextField textField = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
+    ((DefaultFormatter) textField.getFormatter()).setCommitsOnValidEdit(true);
   }
 
 //------------------------------------------------------------------------------
@@ -340,6 +363,14 @@ public class WindowControlPanelComposer implements DisplayFrameCloseListener
     horizontalCombobox.setSelectedItem(initialHorizontal);
     horizontalCombobox.setRenderer(new HorizontalCellRenderer());
     horizontalCombobox.setMaximumSize(horizontalCombobox.getPreferredSize());   // prevent it from stretching
+    horizontalCombobox.addActionListener(new ActionListener()
+    {
+      @Override
+      public void actionPerformed(ActionEvent e)
+      {
+        windowControlPreferences.setHorizontallyArranged((boolean) horizontalCombobox.getSelectedItem());
+      }
+    });
 
     return horizontalCombobox;
   }
@@ -358,9 +389,6 @@ public class WindowControlPanelComposer implements DisplayFrameCloseListener
         int amountOfLines    = (int) linesSpinner.getValue();
         boolean horizontally = (boolean) horizontalCombobox.getSelectedItem();
         manager.rearrangeWindows(amountOfLines, horizontally);
-
-        windowControlPreferences.setAmountOfLinesToArrangeIn(amountOfLines);
-        windowControlPreferences.setHorizontallyArranged(horizontally);
       }
     });
 

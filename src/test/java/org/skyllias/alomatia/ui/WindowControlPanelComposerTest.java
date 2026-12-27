@@ -4,6 +4,8 @@ package org.skyllias.alomatia.ui;
 import static org.assertj.swing.fixture.Containers.showInFrame;
 import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
@@ -212,6 +214,27 @@ public class WindowControlPanelComposerTest
     frameFixture.comboBox(WindowControlPanelComposer.COMBO_HORIZONTAL_NAME).selectItem(1);  // the API does not support setting a value, so it has to be based on the order of the options
     frameFixture.button(WindowControlPanelComposer.ARRANGE_BUTTON_NAME).click();
     verify(displayFrameManager).rearrangeWindows(eq(19), eq(false));
+  }
+
+  @Test
+  public void shouldStoreAmountOfLinesWhenTyped()
+  {
+    setUpUi();
+
+    frameFixture.spinner(WindowControlPanelComposer.LINES_SPINNER_NAME).enterText("17");    // just typed, without pressing enter or losing the focus
+    verify(windowControlPreferences).setAmountOfLinesToArrangeIn(17);
+    verify(displayFrameManager, never()).rearrangeWindows(anyInt(), anyBoolean());
+  }
+
+  @Test
+  public void shouldStoreDirectionWhenSelected()
+  {
+    when(windowControlPreferences.isHorizontallyArranged()).thenReturn(true);
+    setUpUi();
+
+    frameFixture.comboBox(WindowControlPanelComposer.COMBO_HORIZONTAL_NAME).selectItem(1);  // the API does not support setting a value, so it has to be based on the order of the options
+    verify(windowControlPreferences).setHorizontallyArranged(false);
+    verify(displayFrameManager, never()).rearrangeWindows(anyInt(), anyBoolean());
   }
 
   @Test
