@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  *  All files with supported extensions inside a given directory are read and
  *  shown one at a time. They can be cyclically browsed by means of the methods
  *  {@link #nextImageFile()} and {@link #previousImageFile()}.
- *  TODO skip files that disappear or cannot be opened. */
+ *  Files that disappear or cannot be read as an image are skipped. */
 
 @Component
 public class DirFileSource implements ImageSource
@@ -41,8 +41,9 @@ public class DirFileSource implements ImageSource
    *  If imageDir is a directory and contains at least one file with an extension
    *  regarded as belonging to an image (determined by the system-dependent call
    *  {@link #ImageIO.getReaderFileSuffixes()}), the files are sorted alphabetically
-   *  and the first one is displayed. The others are available for browsing by
-   *  means of {@link #nextImageFile()} and {@link #previousImageFile()}. */
+   *  and the first one that can be read is displayed. The others are available
+   *  for browsing by means of {@link #nextImageFile()} and
+   *  {@link #previousImageFile()}. */
 
   public void setFileSource(File imageDir)
   {
@@ -81,12 +82,7 @@ public class DirFileSource implements ImageSource
 
   public void nextImageFile()
   {
-    if (state.active && state.sourceDirContents.length > 0)
-    {
-      state.currentFileIndex++;
-      if (state.currentFileIndex >= state.sourceDirContents.length) state.currentFileIndex = 0;
-      setCurrentImageFile();
-    }
+    if (state.active) moveToReadableImageFile(1);
   }
 
 //------------------------------------------------------------------------------
@@ -98,40 +94,62 @@ public class DirFileSource implements ImageSource
 
   public void previousImageFile()
   {
-    if (state.active && state.sourceDirContents.length > 0)
+    if (state.active) moveToReadableImageFile(-1);
+  }
+
+//------------------------------------------------------------------------------
+
+  /* Tries and displays the currentFileIndex-th file from sourceDirContents or,
+   * if it cannot be read, the next one that can. */
+
+  private void setCurrentImageFile()
+  {
+    if (state.sourceDirContents.length > state.currentFileIndex)
     {
-      state.currentFileIndex--;
-      if (state.currentFileIndex < 0) state.currentFileIndex = state.sourceDirContents.length - 1;
-      setCurrentImageFile();
+      boolean displayed = setImageFromFile(state.sourceDirContents[state.currentFileIndex]);
+      if (!displayed) nextImageFile();
     }
   }
 
 //------------------------------------------------------------------------------
 
-  /* Tries and displays the currentFileIndex-th file from sourceDirContents. */
+  /* Adds increment to currentFileIndex, cycling if required, until it reaches a
+   * file that can be displayed. Every file is tried only once, so if none can be
+   * read nothing is displayed and currentFileIndex ends up as it was. */
 
-  private void setCurrentImageFile()
+  private void moveToReadableImageFile(int increment)
   {
-    if (state.sourceDirContents.length > state.currentFileIndex)
-      setImageFromFile(state.sourceDirContents[state.currentFileIndex]);
+    int amountOfFiles = state.sourceDirContents.length;
+    boolean displayed = false;
+    for (int i = 0; i < amountOfFiles && !displayed; i++)
+    {
+      state.currentFileIndex = Math.floorMod(state.currentFileIndex + increment, amountOfFiles);
+      displayed              = setImageFromFile(state.sourceDirContents[state.currentFileIndex]);
+    }
   }
 
 //------------------------------------------------------------------------------
 
   /* If source is active and the passed file is not null and contains an image,
-   * it is sent to the display. Else, nothing happens. */
+   * it is sent to the display and true is returned. Else, nothing happens. */
 
-  private void setImageFromFile(File imageFile)
+  private boolean setImageFromFile(File imageFile)
   {
     if (state.active && imageFile != null)
     {
       try
       {
         BufferedImage image = ImageIO.read(imageFile);                          // this returns null if an image cannot be read from the file
-        if (image != null) imageDisplay.setOriginalImage(image);
+        if (image != null)
+        {
+          imageDisplay.setOriginalImage(image);
+          return true;
+        }
       }
       catch (Exception e) {e.printStackTrace();}                                // the file must be wrong, not critical. TODO log it
     }
+
+    return false;
   }
 
 //------------------------------------------------------------------------------
